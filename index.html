@@ -374,7 +374,13 @@
         font-style: italic;
         width: 52px;
       }
-      table.rank td.score { font-weight: 700; }
+      table.rank td.score {
+        font-size: 15px;
+        font-weight: 700;
+        font-style: normal;
+        line-height: 1.3;
+        letter-spacing: 0;
+      }
       table.rank td.score.none { color: var(--ink-soft); opacity: .55; }
       table.rank td.total {
         font-size: 20px;
@@ -393,6 +399,7 @@
         table.rank { font-size: 13px; }
         table.rank th, table.rank td { padding: 8px 5px; }
         table.rank td.rank { font-size: 19px; width: 40px; }
+        table.rank td.score { font-size: 13px; }
         table.rank td.total { font-size: 17px; }
         table.rank td.who, table.rank th.who { min-width: 76px; }
         .name-list { grid-template-columns: 1fr; }
