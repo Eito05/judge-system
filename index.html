@@ -1,0 +1,623 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light" />
+    <link rel="icon" href="data:," />
+    <title>ジャッジシステム</title>
+    <style>
+      :root {
+        --ink: #141414;
+        --ink-soft: #5a5a5a;
+        --line: #e3e3e0;
+        --panel: #f6f6f4;
+        --btn-minus: #7d7d7d;
+        --btn-minus-dark: #6a6a6a;
+        --btn-zone: #84dc9b;
+        --btn-zone-dark: #5cc67c;
+        --btn-top: #ff5a51;
+        --btn-top-dark: #e8453e;
+        --accent: #1458d4;
+        --ok: #1d8a4c;
+        --radius: 22px;
+      }
+      * { box-sizing: border-box; }
+      html { -webkit-text-size-adjust: 100%; }
+      body {
+        margin: 0;
+        background: #fff;
+        color: var(--ink);
+        font-family: "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Yu Gothic UI", "Yu Gothic", "Noto Sans JP", system-ui, sans-serif;
+        padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+      }
+      button, select, input { font: inherit; }
+      button { cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+      button:disabled { cursor: default; }
+
+      .wrap {
+        max-width: 880px;
+        margin: 0 auto;
+        padding: 18px 16px 40px;
+      }
+
+      /* ---------- 上部：セレクタ＋スコア ---------- */
+      .topbar {
+        display: flex;
+        align-items: flex-start;
+        gap: 16px;
+      }
+      .sel-stack {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        flex: 0 0 auto;
+        padding-top: 10px;
+      }
+      .sel-stack label {
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: .08em;
+        color: var(--ink-soft);
+      }
+      .sel-stack select {
+        min-height: 48px;
+        min-width: 118px;
+        padding: 6px 34px 6px 12px;
+        font-size: 22px;
+        font-weight: 900;
+        font-style: italic;
+        color: var(--ink);
+        background: #fff;
+        border: 2px solid var(--ink);
+        border-radius: 12px;
+      }
+      .score-wrap {
+        flex: 1 1 auto;
+        min-width: 0;
+        text-align: right;
+      }
+      .score {
+        font-size: clamp(64px, 17vw, 148px);
+        line-height: .95;
+        font-weight: 900;
+        font-style: italic;
+        letter-spacing: -.02em;
+        white-space: nowrap;
+      }
+      .score .unit { font-size: .52em; margin-left: .04em; }
+      .score-note {
+        margin-top: 6px;
+        font-size: 15px;
+        font-weight: 700;
+        color: var(--ink-soft);
+        min-height: 22px;
+      }
+      .badge {
+        display: inline-block;
+        padding: 2px 10px;
+        border-radius: 999px;
+        font-size: 13px;
+        font-weight: 800;
+        vertical-align: 2px;
+      }
+      .badge-zone { background: #e2f7e8; color: var(--ok); }
+      .badge-top { background: #ffe4e2; color: #c22f28; }
+      .badge-sent { background: #e3ecfd; color: var(--accent); }
+      .badge-none { background: var(--panel); color: var(--ink-soft); }
+
+      /* ---------- カウント表示 ---------- */
+      .counts {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin: 18px 0 14px;
+      }
+      .count-chip {
+        flex: 1 1 100px;
+        background: var(--panel);
+        border-radius: 14px;
+        padding: 10px 12px;
+        text-align: center;
+      }
+      .count-chip .k { font-size: 12px; font-weight: 700; color: var(--ink-soft); letter-spacing: .06em; }
+      .count-chip .v { font-size: 26px; font-weight: 900; line-height: 1.15; }
+      .count-chip .v small { font-size: 14px; font-weight: 700; color: var(--ink-soft); }
+
+      /* ---------- − / Z / T ボタン ---------- */
+      .judge-btns {
+        display: grid;
+        grid-template-columns: 1fr 1fr 1fr;
+        gap: 14px;
+      }
+      .jbtn {
+        border: none;
+        border-radius: var(--radius);
+        aspect-ratio: 1 / 1;
+        max-height: 240px;
+        width: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: clamp(56px, 15vw, 110px);
+        font-weight: 900;
+        font-style: italic;
+        color: #fff;
+        text-shadow: 0 3px 0 rgba(0,0,0,.14);
+        transition: transform .05s ease, filter .05s ease, opacity .15s ease;
+        user-select: none;
+      }
+      .jbtn:active:not(:disabled) { transform: scale(.965); filter: brightness(.94); }
+      .jbtn:disabled { opacity: .35; text-shadow: none; }
+      .jbtn-minus { background: var(--btn-minus); }
+      .jbtn-zone { background: var(--btn-zone); }
+      .jbtn-top { background: var(--btn-top); }
+
+      /* ---------- 操作ボタン ---------- */
+      .actions {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+        margin-top: 16px;
+      }
+      .btn-submit {
+        grid-column: 1 / -1;
+        min-height: 64px;
+        border: none;
+        border-radius: 16px;
+        background: var(--ink);
+        color: #fff;
+        font-size: 22px;
+        font-weight: 900;
+        letter-spacing: .06em;
+      }
+      .btn-submit:active { background: #000; transform: scale(.99); }
+      .btn-sub {
+        min-height: 52px;
+        border: 2px solid var(--line);
+        border-radius: 14px;
+        background: #fff;
+        color: var(--ink);
+        font-size: 16px;
+        font-weight: 800;
+      }
+      .btn-sub:active:not(:disabled) { background: var(--panel); }
+      .btn-sub:disabled { opacity: .4; }
+      .btn-sub.danger-armed {
+        border-color: var(--btn-top-dark);
+        background: #fff1f0;
+        color: #c22f28;
+      }
+      .feedback {
+        min-height: 24px;
+        margin-top: 10px;
+        text-align: center;
+        font-size: 15px;
+        font-weight: 800;
+        color: var(--ok);
+      }
+
+      /* ---------- セクション共通 ---------- */
+      section.block {
+        margin-top: 34px;
+        border-top: 2px solid var(--line);
+        padding-top: 20px;
+      }
+      section.block h2 {
+        margin: 0 0 14px;
+        font-size: 19px;
+        font-weight: 900;
+      }
+
+      /* ---------- 設定 ---------- */
+      .settings {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 14px;
+      }
+      .settings label {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 15px;
+        font-weight: 700;
+      }
+      .settings input[type="number"] {
+        width: 92px;
+        min-height: 48px;
+        padding: 6px 10px;
+        font-size: 20px;
+        font-weight: 800;
+        text-align: center;
+        border: 2px solid var(--line);
+        border-radius: 12px;
+        background: #fff;
+        color: var(--ink);
+      }
+      .settings input[type="number"]:focus { border-color: var(--ink); outline: none; }
+
+      /* ---------- 結果一覧 ---------- */
+      .result-card {
+        border: 2px solid var(--line);
+        border-radius: 16px;
+        padding: 14px 16px;
+        margin-bottom: 12px;
+      }
+      .result-head {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 10px;
+      }
+      .result-head .who { font-size: 19px; font-weight: 900; font-style: italic; }
+      .result-head .total { font-size: 15px; font-weight: 700; color: var(--ink-soft); white-space: nowrap; }
+      .result-head .total b { font-size: 26px; font-weight: 900; color: var(--ink); font-style: italic; }
+      .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+      .chip {
+        min-width: 86px;
+        padding: 7px 10px;
+        border-radius: 10px;
+        background: var(--panel);
+        text-align: center;
+        line-height: 1.25;
+      }
+      .chip .cp { display: block; font-size: 12px; font-weight: 800; color: var(--ink-soft); letter-spacing: .05em; }
+      .chip .cs { display: block; font-size: 18px; font-weight: 900; font-style: italic; }
+      .chip.sent { background: #eef3fe; box-shadow: inset 0 0 0 2px #c9dbfb; }
+      .chip.progress .cs { color: var(--ink-soft); }
+      .chip.empty { opacity: .45; }
+      .empty-note { color: var(--ink-soft); font-size: 15px; font-weight: 600; }
+
+      @media (max-width: 560px) {
+        .topbar { gap: 10px; }
+        .sel-stack select { min-width: 102px; font-size: 19px; min-height: 44px; }
+        .judge-btns { gap: 10px; }
+        .jbtn { border-radius: 18px; }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="wrap">
+
+      <!-- 上部：課題・選手セレクタとスコア -->
+      <div class="topbar">
+        <div class="sel-stack">
+          <label>課題
+            <select id="problemSel" aria-label="課題を選択"></select>
+          </label>
+          <label>選手
+            <select id="athleteSel" aria-label="選手No.を選択"></select>
+          </label>
+        </div>
+        <div class="score-wrap">
+          <div class="score" id="scoreDisplay">0.0<span class="unit">pt</span></div>
+          <div class="score-note" id="statusLine"></div>
+        </div>
+      </div>
+
+      <!-- カウント -->
+      <div class="counts">
+        <div class="count-chip">
+          <div class="k">− （ゾーン前フォール）</div>
+          <div class="v" id="minusCount">0<small> 回</small></div>
+        </div>
+        <div class="count-chip">
+          <div class="k">Z 押下回数</div>
+          <div class="v" id="zCount">0<small> 回</small></div>
+        </div>
+        <div class="count-chip">
+          <div class="k">アテンプト合計</div>
+          <div class="v" id="attemptCount">0<small> 回</small></div>
+        </div>
+      </div>
+
+      <!-- ジャッジボタン -->
+      <div class="judge-btns">
+        <button type="button" class="jbtn jbtn-minus" id="btnMinus" aria-label="マイナス：ゾーン到達前に落ちた">−</button>
+        <button type="button" class="jbtn jbtn-zone" id="btnZone" aria-label="ゾーン">Z</button>
+        <button type="button" class="jbtn jbtn-top" id="btnTop" aria-label="トップ">T</button>
+      </div>
+
+      <!-- 操作 -->
+      <div class="actions">
+        <button type="button" class="btn-submit" id="btnSubmit">スコア送信</button>
+        <button type="button" class="btn-sub" id="btnUndo">↩ 1つ戻す</button>
+        <button type="button" class="btn-sub" id="btnReset">この入力をリセット</button>
+      </div>
+      <div class="feedback" id="feedback" role="status" aria-live="polite"></div>
+
+      <!-- 設定 -->
+      <section class="block">
+        <h2>設定</h2>
+        <div class="settings">
+          <label>課題数
+            <input type="number" id="problemCount" min="1" max="50" step="1" inputmode="numeric" />
+          </label>
+          <label>選手数
+            <input type="number" id="athleteCount" min="1" max="200" step="1" inputmode="numeric" />
+          </label>
+        </div>
+      </section>
+
+      <!-- 結果一覧 -->
+      <section class="block">
+        <h2>結果一覧（送信済みスコア）</h2>
+        <div id="results"></div>
+      </section>
+
+    </main>
+
+    <script>
+      (function () {
+        "use strict";
+        var LS_KEY = "climbJudge.v1";
+
+        function defaultEntry() {
+          return { minus: 0, zpress: 0, zone: null, top: null, submitted: null, history: [] };
+        }
+        function defaultState() {
+          return {
+            settings: { problems: 5, athletes: 10 },
+            current: { p: 0, a: 0 },
+            entries: {}
+          };
+        }
+        function load() {
+          try {
+            var raw = localStorage.getItem(LS_KEY);
+            if (!raw) return defaultState();
+            var s = JSON.parse(raw);
+            if (!s || !s.settings || !s.entries) return defaultState();
+            s.settings.problems = clampInt(s.settings.problems, 1, 50, 5);
+            s.settings.athletes = clampInt(s.settings.athletes, 1, 200, 10);
+            if (!s.current) s.current = { p: 0, a: 0 };
+            return s;
+          } catch (e) {
+            return defaultState();
+          }
+        }
+        function clampInt(v, min, max, fallback) {
+          v = parseInt(v, 10);
+          if (isNaN(v)) return fallback;
+          return Math.min(max, Math.max(min, v));
+        }
+        function save() {
+          try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch (e) {}
+        }
+        function round1(x) { return Math.round(x * 10) / 10; }
+        function fmt(x) { return (x === null || x === undefined) ? "0.0" : x.toFixed(1); }
+
+        var state = load();
+
+        function key(a, p) { return a + "-" + p; }
+        function entry(a, p) {
+          var k = key(a, p);
+          if (!state.entries[k]) state.entries[k] = defaultEntry();
+          var e = state.entries[k];
+          if (!Array.isArray(e.history)) e.history = [];
+          return e;
+        }
+        function cur() { return entry(state.current.a, state.current.p); }
+        function displayScore(e) {
+          if (e.top !== null) return e.top;
+          if (e.zone !== null) return e.zone;
+          return 0;
+        }
+        function snapshot(e) {
+          return { minus: e.minus, zpress: e.zpress, zone: e.zone, top: e.top };
+        }
+
+        var problemSel = document.getElementById("problemSel");
+        var athleteSel = document.getElementById("athleteSel");
+        var scoreDisplay = document.getElementById("scoreDisplay");
+        var statusLine = document.getElementById("statusLine");
+        var minusCount = document.getElementById("minusCount");
+        var zCount = document.getElementById("zCount");
+        var attemptCount = document.getElementById("attemptCount");
+        var btnMinus = document.getElementById("btnMinus");
+        var btnZone = document.getElementById("btnZone");
+        var btnTop = document.getElementById("btnTop");
+        var btnSubmit = document.getElementById("btnSubmit");
+        var btnUndo = document.getElementById("btnUndo");
+        var btnReset = document.getElementById("btnReset");
+        var feedback = document.getElementById("feedback");
+        var problemCountInput = document.getElementById("problemCount");
+        var athleteCountInput = document.getElementById("athleteCount");
+        var resultsEl = document.getElementById("results");
+
+        var feedbackTimer = null;
+        function showFeedback(msg) {
+          feedback.textContent = msg;
+          if (feedbackTimer) clearTimeout(feedbackTimer);
+          feedbackTimer = setTimeout(function () { feedback.textContent = ""; }, 2600);
+        }
+        function buzz() {
+          if (navigator.vibrate) { try { navigator.vibrate(12); } catch (e) {} }
+        }
+
+        function buildSelectors() {
+          var p, a, opt;
+          problemSel.innerHTML = "";
+          for (p = 0; p < state.settings.problems; p++) {
+            opt = document.createElement("option");
+            opt.value = p;
+            opt.textContent = "M" + (p + 1);
+            problemSel.appendChild(opt);
+          }
+          athleteSel.innerHTML = "";
+          for (a = 0; a < state.settings.athletes; a++) {
+            opt = document.createElement("option");
+            opt.value = a;
+            opt.textContent = "No." + (a + 1);
+            athleteSel.appendChild(opt);
+          }
+          if (state.current.p >= state.settings.problems) state.current.p = state.settings.problems - 1;
+          if (state.current.a >= state.settings.athletes) state.current.a = state.settings.athletes - 1;
+          problemSel.value = state.current.p;
+          athleteSel.value = state.current.a;
+          problemCountInput.value = state.settings.problems;
+          athleteCountInput.value = state.settings.athletes;
+        }
+
+        function render() {
+          var e = cur();
+          var topped = e.top !== null;
+          scoreDisplay.innerHTML = fmt(displayScore(e)) + '<span class="unit">pt</span>';
+
+          var badges = "";
+          if (topped) badges += '<span class="badge badge-top">トップ</span> ';
+          else if (e.zone !== null) badges += '<span class="badge badge-zone">ゾーン獲得</span> ';
+          else badges += '<span class="badge badge-none">未獲得</span> ';
+          if (e.submitted !== null) badges += '<span class="badge badge-sent">送信済み ' + fmt(e.submitted) + 'pt</span>';
+          statusLine.innerHTML = badges;
+
+          minusCount.innerHTML = e.minus + "<small> 回</small>";
+          zCount.innerHTML = e.zpress + "<small> 回</small>";
+          attemptCount.innerHTML = (e.minus + e.zpress + (topped ? 1 : 0)) + "<small> 回</small>";
+
+          btnMinus.disabled = topped;
+          btnZone.disabled = topped;
+          btnTop.disabled = topped;
+          btnUndo.disabled = e.history.length === 0;
+
+          renderResults();
+        }
+
+        function renderResults() {
+          resultsEl.innerHTML = "";
+          var any = false;
+          for (var a = 0; a < state.settings.athletes; a++) {
+            var total = 0, hasAny = false, chipsHtml = "";
+            for (var p = 0; p < state.settings.problems; p++) {
+              var e = state.entries[key(a, p)];
+              var cls, val;
+              if (e && e.submitted !== null) {
+                cls = "chip sent"; val = fmt(e.submitted) + "pt";
+                total += e.submitted; hasAny = true;
+              } else if (e && (e.minus > 0 || e.zpress > 0 || e.zone !== null || e.top !== null)) {
+                cls = "chip progress"; val = fmt(displayScore(e)) + "pt";
+                hasAny = true;
+              } else {
+                cls = "chip empty"; val = "—";
+              }
+              chipsHtml += '<div class="' + cls + '"><span class="cp">M' + (p + 1) + '</span><span class="cs">' + val + "</span></div>";
+            }
+            if (!hasAny) continue;
+            any = true;
+            var card = document.createElement("div");
+            card.className = "result-card";
+            card.innerHTML =
+              '<div class="result-head"><span class="who">No.' + (a + 1) + '</span>' +
+              '<span class="total">合計 <b>' + fmt(round1(total)) + '</b> pt</span></div>' +
+              '<div class="chips">' + chipsHtml + "</div>";
+            resultsEl.appendChild(card);
+          }
+          if (!any) {
+            var note = document.createElement("p");
+            note.className = "empty-note";
+            note.textContent = "まだ送信されたスコアはありません。";
+            resultsEl.appendChild(note);
+          }
+        }
+
+        /* ---------- ジャッジ操作 ---------- */
+        function pushHistory(e) {
+          e.history.push(snapshot(e));
+          if (e.history.length > 200) e.history.shift();
+        }
+
+        btnMinus.addEventListener("click", function () {
+          var e = cur();
+          if (e.top !== null) return;
+          pushHistory(e);
+          e.minus += 1;
+          buzz(); save(); render();
+        });
+
+        btnZone.addEventListener("click", function () {
+          var e = cur();
+          if (e.top !== null) return;
+          pushHistory(e);
+          e.zpress += 1;
+          if (e.zone === null) {
+            e.zone = round1(10 - 0.1 * e.minus);
+          }
+          buzz(); save(); render();
+        });
+
+        btnTop.addEventListener("click", function () {
+          var e = cur();
+          if (e.top !== null) return;
+          pushHistory(e);
+          e.top = round1(25 - 0.1 * (e.minus + e.zpress));
+          buzz(); save(); render();
+        });
+
+        btnSubmit.addEventListener("click", function () {
+          var e = cur();
+          e.submitted = displayScore(e);
+          save(); render();
+          showFeedback("M" + (state.current.p + 1) + " ／ No." + (state.current.a + 1) +
+            " のスコア " + fmt(e.submitted) + "pt を送信しました");
+          buzz();
+        });
+
+        btnUndo.addEventListener("click", function () {
+          var e = cur();
+          if (e.history.length === 0) return;
+          var s = e.history.pop();
+          e.minus = s.minus; e.zpress = s.zpress; e.zone = s.zone; e.top = s.top;
+          save(); render();
+        });
+
+        var resetArmed = false, resetTimer = null;
+        function disarmReset() {
+          resetArmed = false;
+          btnReset.textContent = "この入力をリセット";
+          btnReset.classList.remove("danger-armed");
+          if (resetTimer) { clearTimeout(resetTimer); resetTimer = null; }
+        }
+        btnReset.addEventListener("click", function () {
+          if (!resetArmed) {
+            resetArmed = true;
+            btnReset.textContent = "もう一度押すとリセット";
+            btnReset.classList.add("danger-armed");
+            resetTimer = setTimeout(disarmReset, 3000);
+            return;
+          }
+          var k = key(state.current.a, state.current.p);
+          state.entries[k] = defaultEntry();
+          disarmReset();
+          save(); render();
+          showFeedback("入力をリセットしました");
+        });
+
+        /* ---------- セレクタ・設定 ---------- */
+        problemSel.addEventListener("change", function () {
+          state.current.p = parseInt(problemSel.value, 10);
+          disarmReset(); save(); render();
+        });
+        athleteSel.addEventListener("change", function () {
+          state.current.a = parseInt(athleteSel.value, 10);
+          disarmReset(); save(); render();
+        });
+
+        problemCountInput.addEventListener("change", function () {
+          state.settings.problems = clampInt(problemCountInput.value, 1, 50, state.settings.problems);
+          buildSelectors(); save(); render();
+        });
+        athleteCountInput.addEventListener("change", function () {
+          state.settings.athletes = clampInt(athleteCountInput.value, 1, 200, state.settings.athletes);
+          buildSelectors(); save(); render();
+        });
+
+        buildSelectors();
+        render();
+      })();
+    </script>
+  </body>
+</html>
