@@ -66,6 +66,7 @@
       .sel-stack select {
         min-height: 48px;
         min-width: 118px;
+        max-width: 44vw;
         padding: 6px 34px 6px 12px;
         font-size: 22px;
         font-weight: 900;
@@ -272,17 +273,142 @@
       .chip.empty { opacity: .45; }
       .empty-note { color: var(--ink-soft); font-size: 15px; font-weight: 600; }
 
+      /* ---------- タブ ---------- */
+      .tabs {
+        display: flex;
+        gap: 6px;
+        background: var(--panel);
+        border-radius: 14px;
+        padding: 5px;
+        margin-bottom: 20px;
+      }
+      .tab-btn {
+        flex: 1 1 0;
+        min-height: 48px;
+        border: none;
+        border-radius: 10px;
+        background: transparent;
+        color: var(--ink-soft);
+        font-size: 17px;
+        font-weight: 900;
+        letter-spacing: .04em;
+      }
+      .tab-btn.active {
+        background: var(--ink);
+        color: #fff;
+      }
+      .tab-btn:active { transform: scale(.99); }
+
+      /* ---------- 選手名設定 ---------- */
+      .names-head {
+        margin: 20px 0 10px;
+        font-size: 15px;
+        font-weight: 800;
+      }
+      .names-head span { font-size: 13px; font-weight: 600; color: var(--ink-soft); margin-left: 6px; }
+      .name-list {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+        gap: 10px;
+      }
+      .name-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .name-row .no {
+        flex: 0 0 52px;
+        font-size: 15px;
+        font-weight: 900;
+        font-style: italic;
+      }
+      .name-row input[type="text"] {
+        flex: 1 1 auto;
+        min-width: 0;
+        min-height: 44px;
+        padding: 6px 12px;
+        font-size: 16px;
+        font-weight: 700;
+        border: 2px solid var(--line);
+        border-radius: 10px;
+        background: #fff;
+        color: var(--ink);
+      }
+      .name-row input[type="text"]:focus { border-color: var(--ink); outline: none; }
+
+      /* ---------- リザルト（順位表） ---------- */
+      .rank-meta {
+        font-size: 14px;
+        font-weight: 700;
+        color: var(--ink-soft);
+        margin-bottom: 12px;
+      }
+      .rank-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+      table.rank {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 15px;
+      }
+      table.rank th, table.rank td {
+        padding: 10px 8px;
+        text-align: center;
+        border-bottom: 2px solid var(--line);
+        white-space: nowrap;
+      }
+      table.rank thead th {
+        font-size: 12px;
+        font-weight: 800;
+        letter-spacing: .06em;
+        color: var(--ink-soft);
+        border-bottom: 2px solid var(--ink);
+      }
+      table.rank td.who, table.rank th.who {
+        text-align: left;
+        white-space: normal;
+        min-width: 92px;
+        font-weight: 800;
+      }
+      table.rank td.rank {
+        font-size: 22px;
+        font-weight: 900;
+        font-style: italic;
+        width: 52px;
+      }
+      table.rank td.score { font-weight: 700; }
+      table.rank td.score.none { color: var(--ink-soft); opacity: .55; }
+      table.rank td.total {
+        font-size: 20px;
+        font-weight: 900;
+        font-style: italic;
+      }
+      table.rank tr.top1 td { background: #fff8e1; }
+      table.rank tr.top2 td { background: #f7f7f5; }
+      table.rank tr.top3 td { background: #fdf3ec; }
+
       @media (max-width: 560px) {
         .topbar { gap: 10px; }
         .sel-stack select { min-width: 102px; font-size: 19px; min-height: 44px; }
         .judge-btns { gap: 10px; }
         .jbtn { border-radius: 18px; }
+        table.rank { font-size: 13px; }
+        table.rank th, table.rank td { padding: 8px 5px; }
+        table.rank td.rank { font-size: 19px; width: 40px; }
+        table.rank td.total { font-size: 17px; }
+        table.rank td.who, table.rank th.who { min-width: 76px; }
+        .name-list { grid-template-columns: 1fr; }
       }
     </style>
   </head>
   <body>
     <main class="wrap">
 
+      <!-- タブ切り替え -->
+      <nav class="tabs" role="tablist" aria-label="画面切り替え">
+        <button type="button" class="tab-btn active" id="tabJudge" role="tab" aria-selected="true">ジャッジ入力</button>
+        <button type="button" class="tab-btn" id="tabResult" role="tab" aria-selected="false">リザルト</button>
+      </nav>
+
+      <div id="judgeView">
       <!-- 上部：課題・選手セレクタとスコア -->
       <div class="topbar">
         <div class="sel-stack">
@@ -341,6 +467,8 @@
             <input type="number" id="athleteCount" min="1" max="200" step="1" inputmode="numeric" />
           </label>
         </div>
+        <div class="names-head">選手名<span>任意・空欄でもOK</span></div>
+        <div class="name-list" id="nameInputs"></div>
       </section>
 
       <!-- 結果一覧 -->
@@ -348,6 +476,13 @@
         <h2>結果一覧（送信済みスコア）</h2>
         <div id="results"></div>
       </section>
+      </div><!-- /judgeView -->
+
+      <!-- リザルト（ポイント順） -->
+      <div id="resultView" hidden>
+        <div class="rank-meta" id="rankMeta"></div>
+        <div id="ranking"></div>
+      </div>
 
     </main>
 
@@ -363,6 +498,8 @@
           return {
             settings: { problems: 5, athletes: 10 },
             current: { p: 0, a: 0 },
+            names: {},
+            tab: "judge",
             entries: {}
           };
         }
@@ -375,6 +512,8 @@
             s.settings.problems = clampInt(s.settings.problems, 1, 50, 5);
             s.settings.athletes = clampInt(s.settings.athletes, 1, 200, 10);
             if (!s.current) s.current = { p: 0, a: 0 };
+            if (!s.names || typeof s.names !== "object") s.names = {};
+            if (s.tab !== "result") s.tab = "judge";
             return s;
           } catch (e) {
             return defaultState();
@@ -390,6 +529,19 @@
         }
         function round1(x) { return Math.round(x * 10) / 10; }
         function fmt(x) { return (x === null || x === undefined) ? "0.0" : x.toFixed(1); }
+        function esc(s) {
+          return String(s).replace(/[&<>"']/g, function (c) {
+            return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+          });
+        }
+        function athleteName(a) {
+          var n = state.names[a];
+          return (typeof n === "string") ? n.trim() : "";
+        }
+        function athleteLabel(a) {
+          var n = athleteName(a);
+          return "No." + (a + 1) + (n ? " " + n : "");
+        }
 
         var state = load();
 
@@ -428,6 +580,13 @@
         var problemCountInput = document.getElementById("problemCount");
         var athleteCountInput = document.getElementById("athleteCount");
         var resultsEl = document.getElementById("results");
+        var nameInputsEl = document.getElementById("nameInputs");
+        var tabJudgeBtn = document.getElementById("tabJudge");
+        var tabResultBtn = document.getElementById("tabResult");
+        var judgeView = document.getElementById("judgeView");
+        var resultView = document.getElementById("resultView");
+        var rankingEl = document.getElementById("ranking");
+        var rankMetaEl = document.getElementById("rankMeta");
 
         var feedbackTimer = null;
         function showFeedback(msg) {
@@ -452,7 +611,7 @@
           for (a = 0; a < state.settings.athletes; a++) {
             opt = document.createElement("option");
             opt.value = a;
-            opt.textContent = "No." + (a + 1);
+            opt.textContent = athleteLabel(a);
             athleteSel.appendChild(opt);
           }
           if (state.current.p >= state.settings.problems) state.current.p = state.settings.problems - 1;
@@ -461,6 +620,34 @@
           athleteSel.value = state.current.a;
           problemCountInput.value = state.settings.problems;
           athleteCountInput.value = state.settings.athletes;
+          buildNameInputs();
+        }
+
+        function buildNameInputs() {
+          nameInputsEl.innerHTML = "";
+          for (var a = 0; a < state.settings.athletes; a++) {
+            var row = document.createElement("div");
+            row.className = "name-row";
+            var no = document.createElement("span");
+            no.className = "no";
+            no.textContent = "No." + (a + 1);
+            var input = document.createElement("input");
+            input.type = "text";
+            input.value = athleteName(a);
+            input.placeholder = "名前（任意）";
+            input.setAttribute("data-athlete", a);
+            input.setAttribute("aria-label", "No." + (a + 1) + " の選手名");
+            input.maxLength = 30;
+            row.appendChild(no);
+            row.appendChild(input);
+            nameInputsEl.appendChild(row);
+          }
+        }
+
+        function refreshAthleteLabels() {
+          for (var a = 0; a < athleteSel.options.length; a++) {
+            athleteSel.options[a].textContent = athleteLabel(a);
+          }
         }
 
         function render() {
@@ -485,6 +672,7 @@
           btnUndo.disabled = e.history.length === 0;
 
           renderResults();
+          renderRanking();
         }
 
         function renderResults() {
@@ -511,7 +699,7 @@
             var card = document.createElement("div");
             card.className = "result-card";
             card.innerHTML =
-              '<div class="result-head"><span class="who">No.' + (a + 1) + '</span>' +
+              '<div class="result-head"><span class="who">' + esc(athleteLabel(a)) + '</span>' +
               '<span class="total">合計 <b>' + fmt(round1(total)) + '</b> pt</span></div>' +
               '<div class="chips">' + chipsHtml + "</div>";
             resultsEl.appendChild(card);
@@ -523,6 +711,80 @@
             resultsEl.appendChild(note);
           }
         }
+
+        /* ---------- リザルト（ポイント順の順位表） ---------- */
+        function renderRanking() {
+          rankingEl.innerHTML = "";
+          var rows = [];
+          for (var a = 0; a < state.settings.athletes; a++) {
+            var scores = [], total = 0, has = false;
+            for (var p = 0; p < state.settings.problems; p++) {
+              var e = state.entries[key(a, p)];
+              if (e && e.submitted !== null) {
+                scores.push(e.submitted);
+                total += e.submitted;
+                has = true;
+              } else {
+                scores.push(null);
+              }
+            }
+            if (has) rows.push({ a: a, scores: scores, total: round1(total) });
+          }
+          if (rows.length === 0) {
+            rankMetaEl.textContent = "";
+            var note = document.createElement("p");
+            note.className = "empty-note";
+            note.textContent = "まだ送信されたスコアはありません。「ジャッジ入力」タブでスコアを送信すると、ここに順位が表示されます。";
+            rankingEl.appendChild(note);
+            return;
+          }
+          rows.sort(function (x, y) {
+            if (y.total !== x.total) return y.total - x.total;
+            return x.a - y.a;
+          });
+          rankMetaEl.textContent = "送信済みスコアのある選手 " + rows.length + " 名 ／ 合計ポイント順";
+
+          var html = '<div class="rank-scroll"><table class="rank"><thead><tr>' +
+            "<th>順位</th><th class=\"who\">選手</th>";
+          for (var p = 0; p < state.settings.problems; p++) {
+            html += "<th>M" + (p + 1) + "</th>";
+          }
+          html += "<th>合計</th></tr></thead><tbody>";
+          var rank = 0, prevTotal = null;
+          for (var i = 0; i < rows.length; i++) {
+            var r = rows[i];
+            if (prevTotal === null || r.total !== prevTotal) {
+              rank = i + 1;
+              prevTotal = r.total;
+            }
+            var cls = rank === 1 ? "top1" : rank === 2 ? "top2" : rank === 3 ? "top3" : "";
+            html += '<tr class="' + cls + '"><td class="rank">' + rank + '</td>' +
+              '<td class="who">' + esc(athleteLabel(r.a)) + "</td>";
+            for (var q = 0; q < r.scores.length; q++) {
+              if (r.scores[q] === null) html += '<td class="score none">—</td>';
+              else html += '<td class="score">' + fmt(r.scores[q]) + "</td>";
+            }
+            html += '<td class="total">' + fmt(r.total) + "</td></tr>";
+          }
+          html += "</tbody></table></div>";
+          rankingEl.innerHTML = html;
+        }
+
+        /* ---------- タブ切り替え ---------- */
+        function setTab(tab) {
+          state.tab = tab === "result" ? "result" : "judge";
+          var isResult = state.tab === "result";
+          judgeView.hidden = isResult;
+          resultView.hidden = !isResult;
+          tabJudgeBtn.classList.toggle("active", !isResult);
+          tabResultBtn.classList.toggle("active", isResult);
+          tabJudgeBtn.setAttribute("aria-selected", String(!isResult));
+          tabResultBtn.setAttribute("aria-selected", String(isResult));
+          if (isResult) renderRanking();
+          save();
+        }
+        tabJudgeBtn.addEventListener("click", function () { setTab("judge"); });
+        tabResultBtn.addEventListener("click", function () { setTab("result"); });
 
         /* ---------- ジャッジ操作 ---------- */
         function pushHistory(e) {
@@ -561,7 +823,7 @@
           var e = cur();
           e.submitted = displayScore(e);
           save(); render();
-          showFeedback("M" + (state.current.p + 1) + " ／ No." + (state.current.a + 1) +
+          showFeedback("M" + (state.current.p + 1) + " ／ " + athleteLabel(state.current.a) +
             " のスコア " + fmt(e.submitted) + "pt を送信しました");
           buzz();
         });
@@ -615,8 +877,22 @@
           buildSelectors(); save(); render();
         });
 
+        nameInputsEl.addEventListener("input", function (ev) {
+          var t = ev.target;
+          if (!t || t.tagName !== "INPUT") return;
+          var a = parseInt(t.getAttribute("data-athlete"), 10);
+          if (isNaN(a)) return;
+          var v = t.value.trim();
+          if (v) state.names[a] = v; else delete state.names[a];
+          save();
+          refreshAthleteLabels();
+          renderResults();
+          renderRanking();
+        });
+
         buildSelectors();
         render();
+        setTab(state.tab);
       })();
     </script>
   </body>
