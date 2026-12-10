@@ -192,6 +192,31 @@
         background: #fff1f0;
         color: #c22f28;
       }
+      .danger-note {
+        margin: 0 0 12px;
+        font-size: 14px;
+        line-height: 1.6;
+        font-weight: 600;
+        color: var(--ink-soft);
+      }
+      .btn-reset-all {
+        width: 100%;
+        min-height: 56px;
+        border: 2px solid #e8b4b0;
+        border-radius: 14px;
+        background: #fff5f4;
+        color: #b3261e;
+        font-size: 16px;
+        font-weight: 900;
+        letter-spacing: .03em;
+      }
+      .btn-reset-all:active { background: #ffe9e7; }
+      .btn-reset-all.danger-armed {
+        border-color: #c22f28;
+        background: #c22f28;
+        color: #fff;
+      }
+      .btn-reset-all.danger-armed:active { background: #a82620; }
       .feedback {
         min-height: 24px;
         margin-top: 10px;
@@ -514,6 +539,13 @@
         <h2>結果一覧（送信済みスコア）</h2>
         <div id="results"></div>
       </section>
+
+      <!-- 一斉リセット -->
+      <section class="block">
+        <h2>データのリセット</h2>
+        <p class="danger-note">全選手・全課題の入力途中の状態と送信済みスコアをすべて消去します。課題数・選手数・選手名の設定は残ります。クラウド共有している場合は他の端末にも反映されます。</p>
+        <button type="button" class="btn-reset-all" id="btnResetAll">全データを一斉リセット</button>
+      </section>
       </div><!-- /judgeView -->
 
       <!-- リザルト（ポイント順） -->
@@ -669,6 +701,7 @@
         var btnSubmit = document.getElementById("btnSubmit");
         var btnUndo = document.getElementById("btnUndo");
         var btnReset = document.getElementById("btnReset");
+        var btnResetAll = document.getElementById("btnResetAll");
         var feedback = document.getElementById("feedback");
         var problemCountInput = document.getElementById("problemCount");
         var athleteCountInput = document.getElementById("athleteCount");
@@ -1117,6 +1150,66 @@
           save(); render();
           showFeedback("入力をリセットしました");
         });
+
+        /* ---------- 一斉リセット ---------- */
+        var resetAllArmed = false, resetAllTimer = null;
+        function disarmResetAll() {
+          resetAllArmed = false;
+          if (btnResetAll) {
+            btnResetAll.textContent = "全データを一斉リセット";
+            btnResetAll.classList.remove("danger-armed");
+          }
+          if (resetAllTimer) { clearTimeout(resetAllTimer); resetAllTimer = null; }
+        }
+        if (btnResetAll) {
+          btnResetAll.addEventListener("click", function () {
+            if (!resetAllArmed) {
+              resetAllArmed = true;
+              btnResetAll.textContent = "本当に全消去しますか？ もう一度押すと実行";
+              btnResetAll.classList.add("danger-armed");
+              resetAllTimer = setTimeout(disarmResetAll, 4000);
+              return;
+            }
+            // 実行：消去対象のキーを集める（現在の設定範囲＋クラウド上にあるもの＋送信済みのもの）
+            var keysToDelete = {};
+            Object.keys(cloudScores).forEach(function (k) { keysToDelete[k] = true; });
+            Object.keys(pendingScores).forEach(function (k) {
+              if (pendingScores[k] !== null) keysToDelete[k] = true;
+            });
+            Object.keys(state.entries).forEach(function (k) {
+              var ent = state.entries[k];
+              if (ent && typeof ent.submitted === "number") keysToDelete[k] = true;
+            });
+            for (var ra2 = 0; ra2 < state.settings.athletes; ra2++) {
+              for (var rp2 = 0; rp2 < state.settings.problems; rp2++) {
+                keysToDelete[key(ra2, rp2)] = true;
+              }
+            }
+            Object.keys(keysToDelete).forEach(function (k) {
+              var parts = k.split("-");
+              var da = parseInt(parts[0], 10);
+              var dp = parseInt(parts[1], 10);
+              if (!isNaN(da) && !isNaN(dp)) deleteCloudScore(da, dp);
+            });
+            // コレクション全体の取りこぼし防止：残っているドキュメントも全削除
+            if (db && scoresRef) {
+              try {
+                scoresRef.get().then(function (snap) {
+                  snap.forEach(function (docSnap) {
+                    docSnap.ref.delete().catch(noteCloudError);
+                  });
+                }).catch(noteCloudError);
+              } catch (e) { noteCloudError(e); }
+            }
+            // ローカルの入力状態を初期化（設定・選手名は保持）
+            state.entries = {};
+            disarmReset();
+            disarmResetAll();
+            save(); render();
+            showFeedback("全データをリセットしました");
+            buzz();
+          });
+        }
 
         /* ---------- セレクタ・設定 ---------- */
         problemSel.addEventListener("change", function () {
